@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Standorte für Bodenaushub und Bauschutt in Baden-Württemberg</title>
 <meta name="description" content="GIS-Standorteignung für Bodenaushub und Bauschutt in Baden-Württemberg – James K. Awelia">
@@ -215,7 +216,7 @@ const t = k => T[lang][k];
 const num = (v, d = 0) => Number(v).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
 
 // ---------------------------------------------------------------- map
-const map = L.map("map", {zoomControl: true, minZoom: 7, maxZoom: 15, preferCanvas: true, zoomSnap: 0.25, zoomDelta: 0.5});
+const map = L.map("map", {zoomControl: true, minZoom: 5, maxZoom: 15, preferCanvas: true, zoomSnap: 0.25, zoomDelta: 0.5});
 // OpenStreetMap standard tiles, shown in muted grey so the themes stand out
 map.createPane("base").style.zIndex = 200;
 map.getPane("base").classList.add("base-pane");
@@ -231,7 +232,7 @@ fetch("data/webmap_meta.json").then(r => r.json()).then(async m => {
   meta = m;
   const b = m.overlays.suit_a.bounds;
   map.fitBounds(b, {padding: [4, 4]});
-  map.setMaxBounds(L.latLngBounds(b).pad(0.4));
+  map.setMaxBounds([[44.5, 2.5], [56.5, 18.5]]);   // central Europe: Germany fits when zoomed out
   for (const [k, o] of Object.entries(m.overlays)) {
     overlays[k] = L.imageOverlay(o.file, o.bounds, {
       pane: k === "hillshade" ? "shade-pane" : "theme",
@@ -312,11 +313,11 @@ function theme() { return document.querySelector("input[name=theme]:checked").va
 function grp() { return +document.querySelector("input[name=grp]:checked").value; }
 
 function render() {
-  if (!meta) return;
   document.documentElement.lang = lang;
   document.title = t("title");
   document.querySelectorAll("[data-t]").forEach(el => { el.innerHTML = t(el.dataset.t); });
   document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  if (!meta) return;          // texts first, so the page is never blank while data loads
 
   const th = theme(), g = grp();
   $("#ttGroups").hidden = th !== "tt";
@@ -397,6 +398,7 @@ document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click
 }));
 map.on("zoomend", updateCand);
 $("#toggle").addEventListener("click", () => $("#panel").classList.toggle("open"));
+render();
 </script>
 </body>
 </html>
