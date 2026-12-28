@@ -215,7 +215,7 @@ const t = k => T[lang][k];
 const num = (v, d = 0) => Number(v).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
 
 // ---------------------------------------------------------------- map
-const map = L.map("map", {zoomControl: true, minZoom: 7, maxZoom: 15, preferCanvas: true});
+const map = L.map("map", {zoomControl: true, minZoom: 7, maxZoom: 15, preferCanvas: true, zoomSnap: 0.25, zoomDelta: 0.5});
 // OpenStreetMap standard tiles, shown in muted grey so the themes stand out
 map.createPane("base").style.zIndex = 200;
 map.getPane("base").classList.add("base-pane");
@@ -230,7 +230,7 @@ let meta, overlays = {}, layers = {};
 fetch("data/webmap_meta.json").then(r => r.json()).then(async m => {
   meta = m;
   const b = m.overlays.suit_a.bounds;
-  map.fitBounds(b, {padding: [10, 10]});
+  map.fitBounds(b, {padding: [4, 4]});
   map.setMaxBounds(L.latLngBounds(b).pad(0.4));
   for (const [k, o] of Object.entries(m.overlays)) {
     overlays[k] = L.imageOverlay(o.file, o.bounds, {
@@ -247,6 +247,17 @@ fetch("data/webmap_meta.json").then(r => r.json()).then(async m => {
 
 function buildVectors(cand, dest, dist, bnd) {
   layers.dist = L.geoJSON(dist, {style: {color: "#7b8a90", weight: 0.8, fill: false}, interactive: false});
+  // white veil over everything outside BW: a world rectangle with BW cut out as holes
+  map.createPane("veil").style.zIndex = 240;
+  const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+  const holes = [];
+  bnd.features.forEach(f => {
+    const g = f.geometry;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    polys.forEach(poly => holes.push(poly[0].map(([lon, lat]) => [lat, lon])));
+  });
+  L.polygon([world, ...holes], {pane: "veil", stroke: false, fillColor: "#ffffff", fillOpacity: 0.6, interactive: false}).addTo(map);
+
   layers.bnd = L.geoJSON(bnd, {style: {color: "#2f3e46", weight: 1.6, fill: false}, interactive: false}).addTo(map);
 
   // candidate polygons + a marker at small scales (most areas are only a few hectares)
