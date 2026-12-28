@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standorte für Bodenaushub und Bauschutt in Baden-Württemberg</title>
+<meta name="description" content="GIS-Standorteignung für Bodenaushub und Bauschutt in Baden-Württemberg – James K. Awelia">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+  :root {
+    --ink: #1f2a30; --muted: #5d6b72; --line: #dde2e4; --bg: #f7f6f2;
+    --accent: #2f3e46; --green: #3f8f3a; --panel-w: 320px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header {
+    position: fixed; inset: 0 0 auto 0; height: 52px; z-index: 1000;
+    display: flex; align-items: center; gap: 12px; padding: 0 14px;
+    background: #fff; border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  header a:hover { text-decoration: underline; }
+  .lang button {
+    border: 1px solid var(--line); background: #fff; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; color: var(--muted);
+  }
+  .lang button:first-child { border-radius: 4px 0 0 4px; }
+  .lang button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+  .lang button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #toggle { display: none; border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 9px; font-size: 16px; cursor: pointer; }
+
+  #panel {
+    position: fixed; top: 52px; bottom: 0; left: 0; width: var(--panel-w); z-index: 900;
+    background: #fff; border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 18px;
+  }
+  #map { position: fixed; top: 52px; bottom: 0; left: var(--panel-w); right: 0; background: #eef0ee; }
+
+  h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+  h2:first-child { margin-top: 0; }
+  .lead { margin: 0 0 4px; }
+  label.opt { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+  label.opt input { margin: 0; accent-color: var(--accent); }
+  .sub { padding-left: 22px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+
+  .legend { margin-top: 6px; }
+  .legend div { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: 13px; }
+  .sw { width: 18px; height: 12px; border-radius: 2px; flex: none; border: 1px solid rgba(0,0,0,.12); }
+  .sw.line { height: 0; border: 0; border-top: 2px solid; border-radius: 0; }
+  .sw.dash { height: 0; border: 0; border-top: 2px dashed; border-radius: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 4px; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .sq { width: 10px; height: 10px; flex: none; margin: 0 4px; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .tri { width: 0; height: 0; margin: 0 3px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid; flex: none; }
+
+  .facts { background: var(--bg); border-radius: 6px; padding: 10px 12px; margin-top: 8px; }
+  .facts p { margin: 0 0 6px; }
+  .facts p:last-child { margin: 0; }
+  .facts b { font-variant-numeric: tabular-nums; }
+  .note { font-size: 12px; color: var(--muted); border-left: 3px solid #e8c547; padding: 4px 0 4px 9px; margin-top: 12px; }
+  footer { font-size: 11px; color: var(--muted); margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+  footer p { margin: 0 0 4px; }
+
+  .leaflet-popup-content { font-size: 13px; line-height: 1.4; margin: 10px 12px; }
+  .leaflet-popup-content table { border-collapse: collapse; }
+  .leaflet-popup-content td { padding: 1px 8px 1px 0; vertical-align: top; }
+  .leaflet-popup-content td:first-child { color: var(--muted); }
+  .pop-title { font-weight: 600; margin-bottom: 4px; }
+  .pixel { image-rendering: pixelated; }
+  .leaflet-pane.shade-pane img { mix-blend-mode: multiply; }
+
+  @media (max-width: 760px) {
+    #toggle { display: block; }
+    header h1 { font-size: 13px; }
+    header .links { display: none; }
+    #panel { transform: translateX(-100%); transition: transform .2s; width: min(88vw, 340px); box-shadow: 2px 0 12px rgba(0,0,0,.12); }
+    #panel.open { transform: none; }
+    #map { left: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="toggle" aria-label="Menu">☰</button>
+  <h1 data-t="title"></h1>
+  <span class="links"><a id="lnkReport" href="#" data-t="report"></a> · <a href="https://github.com/Jaywelo/bw-soil-destinations" data-t="code"></a></span>
+  <span class="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></span>
+</header>
+
+<aside id="panel">
+  <h2 data-t="hTheme"></h2>
+  <p class="lead hint" data-t="themeHint"></p>
+  <label class="opt"><input type="radio" name="theme" value="suit_a" checked><span data-t="suitA"></span></label>
+  <label class="opt"><input type="radio" name="theme" value="suit_b"><span data-t="suitB"></span></label>
+  <label class="opt"><input type="radio" name="theme" value="tt"><span data-t="tt"></span></label>
+  <div class="sub" id="ttGroups" hidden>
+    <label class="opt"><input type="radio" name="grp" value="1" checked><span data-t="g1"></span></label>
+    <label class="opt"><input type="radio" name="grp" value="2"><span data-t="g2"></span></label>
+    <label class="opt"><input type="radio" name="grp" value="3"><span data-t="g3"></span></label>
+    <label class="opt"><input type="radio" name="grp" value="4"><span data-t="g4"></span></label>
+  </div>
+  <label class="opt"><input type="radio" name="theme" value="none"><span data-t="none"></span></label>
+
+  <div class="legend" id="legend"></div>
+  <div class="facts" id="facts"></div>
+
+  <h2 data-t="hLayers"></h2>
+  <label class="opt"><input type="checkbox" id="chkCand" checked><span data-t="cand"></span></label>
+  <label class="opt"><input type="checkbox" id="chkDest"><span data-t="dest"></span></label>
+  <label class="opt"><input type="checkbox" id="chkDist" checked><span data-t="dist"></span></label>
+  <label class="opt"><input type="checkbox" id="chkShade" checked><span data-t="shade"></span></label>
+  <div class="legend" id="legend2"></div>
+
+  <p class="note" data-t="disclaimer"></p>
+
+  <footer>
+    <p data-t="author"></p>
+    <p>Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 · © LUBW Landesanstalt für Umwelt Baden-Württemberg · © OpenStreetMap contributors (ODbL) · Datenquelle: HÜK250 v1.0.3, © BGR &amp; SGD 2019, <span data-t="modified"></span> (GeoNutzV) · Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA · <span data-t="rp"></span></p>
+    <p data-t="basemap"></p>
+  </footer>
+</aside>
+
+<div id="map"></div>
+
+<script src="lib/leaflet.js"></script>
+<script>
+// ---------------------------------------------------------------- texts
+const T = {
+  de: {
+    title: "Standorte für Bodenaushub und Bauschutt in Baden-Württemberg",
+    report: "Methodenbericht", code: "Code (GitHub)",
+    hTheme: "Thema", themeHint: "Ein Thema zur Zeit.",
+    suitA: "Deponie-Eignung A – natürliche Barriere", suitB: "Deponie-Eignung B – technische Barriere",
+    tt: "Fahrzeit zum nächsten Ziel (Lkw)", none: "Kein Thema",
+    g1: "G1 Unbelasteter Boden (BM-0, BM-0*)", g2: "G2 Boden mit Fremdbestandteilen (BM-F0* bis F3)",
+    g3: "G3 Bauschutt / RC (RC-1 bis RC-3)", g4: "G4 Höher belastet (>BM-F3)",
+    hLayers: "Ebenen",
+    cand: "Suchräume für Deponien (828)", dest: "Ziele: Verfüllung, Recycling, Deponien (794)",
+    dist: "Landkreise", shade: "Relief",
+    excluded: "Ausgeschlossen", unsuitable: "Ungeeignet (< 0,40)", limited: "Bedingt geeignet (0,40–0,69)",
+    suitable: "Geeignet (≥ 0,70)", karst: "Karst (in B ausgeschlossen)",
+    cAB: "Suchraum: robust in A und B", cA: "Suchraum: robust in A", cB: "Suchraum: robust in B",
+    backfill: "Verfüllung (offene Grube)", recycling: "Recyclinganlage", dk0: "Deponie DK 0", dk1: "Deponie DK I", dk2: "Deponie DK II",
+    allowed: "Zulässiges Ziel dieser Gruppe",
+    min: "Min.", over60: "> 60 Min.",
+    factsA: "<p><b>34 km²</b> geeignet, davon <b>22 km²</b> robust in allen 9 Gewichtungsvarianten.</p><p>Engpass ist die Geologie: Auf den meisten offenen Flächen fehlt eine ausreichende natürliche Barriere.</p>",
+    factsB: "<p>Mit technischer Barriere (DepV Anh. 1, Nr. 1.2) sind <b>209 km²</b> geeignet, <b>121 km²</b> robust.</p><p>Karst bleibt ausgeschlossen und nimmt <b>1.183 km²</b> der offenen Fläche weg.</p>",
+    factsTT: ["", "Median <b>9,8 Min.</b>; <b>99,7 %</b> des Landes innerhalb von 30 Min. (480 offene Gruben + Deponien).",
+      "Median <b>14,5 Min.</b>; <b>93,8 %</b> innerhalb von 30 Min. (nur Deponien DK 0–II).",
+      "Median <b>12,6 Min.</b>; <b>97,4 %</b> innerhalb von 30 Min. (Recyclinganlagen + Deponien).",
+      "Median <b>27,5 Min.</b>; nur <b>57,5 %</b> innerhalb von 30 Min. – es gibt nur 37 Deponien DK I/II."],
+    factsNone: "<p><b>828</b> Suchräume ≥ 2 ha; <b>16</b> davon sind in beiden Szenarien robust. Stärkster Raum: Ostalbkreis.</p>",
+    disclaimer: "Screening-Karte (Maßstab ca. 1:100.000 bis 1:250.000), keine Planungs- oder Genehmigungsentscheidung. Schwellenwerte und Gewichte sind fachliche Annahmen; Flächenangaben hängen vor allem vom Siedlungsabstand ab.",
+    author: "Projekt von James K. Awelia, Dezember 2026.",
+    modified: "verändert",
+    rp: "Recyclinganlagen: Lieferwerkslisten der Regierungspräsidien Stuttgart, Karlsruhe, Freiburg und Tübingen (2023)",
+    basemap: "Hintergrund: © OpenStreetMap contributors, © CARTO.",
+    pCand: "Suchraum", pArea: "Fläche", pScen: "Szenario", pFits: "Passt für", pScore: "Eignungswert A / B",
+    pMun: "Gemeinde", pDist: "Landkreis", pBarrier: "Barriere (HÜK250)", pRoad: "Abstand Hauptstraße",
+    pType: "Art", pClass: "Deponieklasse",
+    bar: {"good": "gut", "DK0 only": "nur DK 0", "uncertain": "unsicher", "weak": "schwach", "unsuitable": "ungeeignet"},
+    locNote: "Lage ungefähr (Gemeinde bzw. Grubenmitte)."
+  },
+  en: {
+    title: "Destinations for excavated soil and C&D waste in Baden-Württemberg",
+    report: "Methods report", code: "Code (GitHub)",
+    hTheme: "Theme", themeHint: "One theme at a time.",
+    suitA: "Landfill suitability A – natural barrier", suitB: "Landfill suitability B – engineered barrier",
+    tt: "Travel time to the nearest destination (truck)", none: "No theme",
+    g1: "G1 Clean soil (BM-0, BM-0*)", g2: "G2 Soil with foreign matter (BM-F0* to F3)",
+    g3: "G3 C&D waste / RC (RC-1 to RC-3)", g4: "G4 Higher loads (>BM-F3)",
+    hLayers: "Layers",
+    cand: "Candidate areas for landfills (828)", dest: "Destinations: backfilling, recycling, landfills (794)",
+    dist: "Districts", shade: "Relief",
+    excluded: "Excluded", unsuitable: "Unsuitable (< 0.40)", limited: "Limited (0.40–0.69)",
+    suitable: "Suitable (≥ 0.70)", karst: "Karst (excluded in B)",
+    cAB: "Candidate: robust in A and B", cA: "Candidate: robust in A", cB: "Candidate: robust in B",
+    backfill: "Backfilling (open pit)", recycling: "Recycling plant", dk0: "Landfill DK 0", dk1: "Landfill DK I", dk2: "Landfill DK II",
+    allowed: "Allowed destination for this group",
+    min: "min", over60: "> 60 min",
+    factsA: "<p><b>34 km²</b> suitable, <b>22 km²</b> of it robust in all 9 weighting runs.</p><p>Geology is the bottleneck: most open land lacks a sufficient natural barrier.</p>",
+    factsB: "<p>With an engineered barrier (DepV Annex 1, No. 1.2), <b>209 km²</b> are suitable, <b>121 km²</b> robust.</p><p>Karst stays excluded and removes <b>1,183 km²</b> of the open area.</p>",
+    factsTT: ["", "Median <b>9.8 min</b>; <b>99.7 %</b> of the state within 30 min (480 open pits + landfills).",
+      "Median <b>14.5 min</b>; <b>93.8 %</b> within 30 min (landfills DK 0–II only).",
+      "Median <b>12.6 min</b>; <b>97.4 %</b> within 30 min (recycling plants + landfills).",
+      "Median <b>27.5 min</b>; only <b>57.5 %</b> within 30 min – there are only 37 DK I/II landfills."],
+    factsNone: "<p><b>828</b> candidate areas ≥ 2 ha; <b>16</b> are robust in both scenarios. Strongest cluster: Ostalbkreis.</p>",
+    disclaimer: "Screening map (about 1:100,000 to 1:250,000), not a planning or permit decision. Thresholds and weights are expert assumptions; area figures depend mainly on the settlement distance.",
+    author: "Project by James K. Awelia, December 2026.",
+    modified: "modified",
+    rp: "Recycling plants: supplier lists of the regional councils Stuttgart, Karlsruhe, Freiburg and Tübingen (2023)",
+    basemap: "Basemap: © OpenStreetMap contributors, © CARTO.",
+    pCand: "Candidate area", pArea: "Area", pScen: "Scenario", pFits: "Fits", pScore: "Score A / B",
+    pMun: "Municipality", pDist: "District", pBarrier: "Barrier (HÜK250)", pRoad: "Distance to main road",
+    pType: "Type", pClass: "Landfill class",
+    bar: {"good": "good", "DK0 only": "DK 0 only", "uncertain": "uncertain", "weak": "weak", "unsuitable": "unsuitable"},
+    locNote: "Approximate location (municipality or pit centre)."
+  }
+};
+
+// ---------------------------------------------------------------- colours
+const SUIT = {excluded: "#d9d9d9", unsuitable: "#b5532f", limited: "#e8c547", suitable: "#3f8f3a", karst: "#9fb3c8"};
+const TT = ["#f6edd9", "#e6cf9e", "#cfa865", "#b07b3c", "#7d4f22", "#4a2c12"];
+const CAND = {"A+B": {color: "#143d18", weight: 2.2}, "A": {color: "#2f6b2b", weight: 1.6}, "B": {color: "#5c6b1f", weight: 1.4, dashArray: "4 3"}};
+const DEST = {backfilling: "#d4a03c", recycling: "#5b7086", "DK 0": "#c8a27a", "DK I": "#8c5a2b", "DK II": "#4a2c12"};
+const GROUP_OK = {
+  1: p => p.type === "backfilling" || p.type === "landfill",
+  2: p => p.type === "landfill",
+  3: p => p.type === "recycling" || p.type === "landfill",
+  4: p => p.type === "landfill" && (p.dk_class === "DK I" || p.dk_class === "DK II")
+};
+
+let lang = (new URLSearchParams(location.search).get("lang") || (navigator.language || "de")).slice(0, 2) === "en" ? "en" : "de";
+const t = k => T[lang][k];
+const num = (v, d = 0) => Number(v).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
+
+// ---------------------------------------------------------------- map
+const map = L.map("map", {zoomControl: true, minZoom: 7, maxZoom: 15, preferCanvas: true});
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png",
+  {subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors, © CARTO"}).addTo(map);
+map.createPane("shade-pane").style.zIndex = 250;
+map.getPane("shade-pane").classList.add("shade-pane");
+map.createPane("theme").style.zIndex = 300;
+map.createPane("labels").style.zIndex = 620;
+map.getPane("labels").style.pointerEvents = "none";
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",
+  {subdomains: "abcd", maxZoom: 19, pane: "labels"}).addTo(map);
+
+let meta, overlays = {}, layers = {};
+
+fetch("data/webmap_meta.json").then(r => r.json()).then(async m => {
+  meta = m;
+  const b = m.overlays.suit_a.bounds;
+  map.fitBounds(b, {padding: [10, 10]});
+  map.setMaxBounds(L.latLngBounds(b).pad(0.4));
+  for (const [k, o] of Object.entries(m.overlays)) {
+    overlays[k] = L.imageOverlay(o.file, o.bounds, {
+      pane: k === "hillshade" ? "shade-pane" : "theme",
+      opacity: k === "hillshade" ? 0.55 : 0.85,
+      className: k === "hillshade" ? "" : "pixel", interactive: false
+    });
+  }
+  const [cand, dest, dist, bnd] = await Promise.all(
+    ["candidates", "destinations", "districts", "bw_boundary"].map(f => fetch(`data/${f}.geojson`).then(r => r.json())));
+  buildVectors(cand, dest, dist, bnd);
+  render();
+});
+
+function buildVectors(cand, dest, dist, bnd) {
+  layers.dist = L.geoJSON(dist, {style: {color: "#7b8a90", weight: 0.8, fill: false}, interactive: false});
+  layers.bnd = L.geoJSON(bnd, {style: {color: "#2f3e46", weight: 1.6, fill: false}, interactive: false}).addTo(map);
+
+  // candidate polygons + a marker at small scales (most areas are only a few hectares)
+  layers.candPoly = L.geoJSON(cand, {
+    style: f => Object.assign({fillColor: CAND[f.properties.scenario].color, fillOpacity: 0.35}, CAND[f.properties.scenario]),
+    onEachFeature: (f, l) => l.bindPopup(() => candPopup(f.properties))
+  });
+  layers.candPts = L.layerGroup(cand.features.map(f => {
+    const c = L.geoJSON(f).getBounds().getCenter();
+    const s = CAND[f.properties.scenario];
+    return L.circleMarker(c, {radius: f.properties.scenario === "A+B" ? 4.5 : 3, color: "#fff", weight: 0.8,
+      fillColor: s.color, fillOpacity: 0.95}).bindPopup(() => candPopup(f.properties));
+  }));
+
+  layers.destFeatures = dest.features;
+  layers.dest = L.layerGroup();
+  layers.allowed = L.layerGroup();
+}
+
+function destKey(p) { return p.type === "landfill" ? p.dk_class : p.type; }
+function destMarker(f, color, size) {
+  const [lon, lat] = f.geometry.coordinates;
+  const p = f.properties;
+  return L.circleMarker([lat, lon], {radius: size, color: "#fff", weight: 0.8, fillColor: color, fillOpacity: 1})
+    .bindPopup(() => destPopup(p));
+}
+
+function candPopup(p) {
+  const bar = t("bar")[p.barrier_class] || p.barrier_class || "–";
+  return `<div class="pop-title">${t("pCand")} ${p.cand_id}</div><table>
+    <tr><td>${t("pArea")}</td><td>${num(p.area_ha, 1)} ha</td></tr>
+    <tr><td>${t("pScen")}</td><td>${p.scenario}</td></tr>
+    <tr><td>${t("pFits")}</td><td>${p.fits_class}</td></tr>
+    <tr><td>${t("pScore")}</td><td>${p.score_a == null ? "–" : num(p.score_a, 2)} / ${p.score_b == null ? "–" : num(p.score_b, 2)}</td></tr>
+    <tr><td>${t("pMun")}</td><td>${p.municipality || "–"}</td></tr>
+    <tr><td>${t("pDist")}</td><td>${p.district || "–"}</td></tr>
+    <tr><td>${t("pBarrier")}</td><td>${bar}</td></tr>
+    <tr><td>${t("pRoad")}</td><td>${num(p.road_dist_m)} m</td></tr></table>`;
+}
+function destPopup(p) {
+  const name = {backfilling: t("backfill"), recycling: t("recycling"), landfill: t("dk0").replace(" DK 0", "")}[p.type];
+  return `<div class="pop-title">${p.label || name}</div><table>
+    <tr><td>${t("pType")}</td><td>${name}</td></tr>
+    ${p.dk_class ? `<tr><td>${t("pClass")}</td><td>${p.dk_class}</td></tr>` : ""}
+    <tr><td>${t("pMun")}</td><td>${p.municipality || "–"}</td></tr></table>
+    ${p.type !== "landfill" ? `<div class="hint">${t("locNote")}</div>` : ""}`;
+}
+
+// ---------------------------------------------------------------- state + render
+const $ = s => document.querySelector(s);
+function theme() { return document.querySelector("input[name=theme]:checked").value; }
+function grp() { return +document.querySelector("input[name=grp]:checked").value; }
+
+function render() {
+  if (!meta) return;
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  document.querySelectorAll("[data-t]").forEach(el => { el.innerHTML = t(el.dataset.t); });
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+
+  const th = theme(), g = grp();
+  $("#ttGroups").hidden = th !== "tt";
+
+  // theme raster
+  Object.entries(overlays).forEach(([k, o]) => { if (k !== "hillshade") map.removeLayer(o); });
+  const key = th === "tt" ? `tt_g${g}` : th;
+  if (overlays[key]) overlays[key].addTo(map);
+  $("#chkShade").checked ? overlays.hillshade.addTo(map) : map.removeLayer(overlays.hillshade);
+
+  // legend + facts
+  let leg = "";
+  if (th === "suit_a" || th === "suit_b") {
+    leg = ["suitable", "limited", "unsuitable"].concat(th === "suit_b" ? ["karst"] : []).concat(["excluded"])
+      .map(c => `<div><span class="sw" style="background:${SUIT[c]}"></span>${t(c)}</div>`).join("");
+    $("#facts").innerHTML = th === "suit_a" ? t("factsA") : t("factsB");
+  } else if (th === "tt") {
+    const lab = ["≤ 10", "10–20", "20–30", "30–45", "45–60"];
+    leg = TT.map((c, i) => `<div><span class="sw" style="background:${c}"></span>${i < 5 ? lab[i] + " " + t("min") : t("over60")}</div>`).join("")
+      + `<div><span class="dot" style="background:#1f2a30"></span>${t("allowed")}</div>`;
+    $("#facts").innerHTML = `<p>${t("factsTT")[g]}</p>`;
+  } else {
+    $("#facts").innerHTML = t("factsNone");
+  }
+  $("#legend").innerHTML = leg;
+  $("#facts").hidden = false;
+
+  // allowed destinations for the travel-time group
+  layers.allowed.clearLayers();
+  map.removeLayer(layers.allowed);
+  if (th === "tt") {
+    layers.destFeatures.filter(f => GROUP_OK[g](f.properties))
+      .forEach(f => layers.allowed.addLayer(destMarker(f, "#1f2a30", g === 4 ? 5 : 3)));
+    layers.allowed.addTo(map);
+  }
+
+  // destinations by type (hidden while a travel-time theme shows its own)
+  layers.dest.clearLayers();
+  map.removeLayer(layers.dest);
+  const showDest = $("#chkDest").checked && th !== "tt";
+  if (showDest) {
+    const order = ["backfilling", "DK 0", "recycling", "DK I", "DK II"];
+    layers.destFeatures.slice().sort((a, b) => order.indexOf(destKey(a.properties)) - order.indexOf(destKey(b.properties)))
+      .forEach(f => { const k = destKey(f.properties); layers.dest.addLayer(destMarker(f, DEST[k], k === "backfilling" ? 3 : 4.5)); });
+    layers.dest.addTo(map);
+  }
+  $("#chkDest").disabled = th === "tt";
+
+  $("#chkDist").checked ? layers.dist.addTo(map) : map.removeLayer(layers.dist);
+  updateCand();
+
+  // second legend: vector layers
+  let l2 = "";
+  if ($("#chkCand").checked) l2 += ["A+B", "A", "B"].map(s =>
+    `<div><span class="sw ${s === "B" ? "dash" : "line"}" style="border-color:${CAND[s].color}"></span>${t(s === "A+B" ? "cAB" : "c" + s)}</div>`).join("");
+  if (showDest) l2 += [["backfilling", "backfill"], ["recycling", "recycling"], ["DK 0", "dk0"], ["DK I", "dk1"], ["DK II", "dk2"]]
+    .map(([k, lab]) => `<div><span class="dot" style="background:${DEST[k]}"></span>${t(lab)}</div>`).join("");
+  $("#legend2").innerHTML = l2;
+
+  $("#lnkReport").href = REPORT_URL[lang];
+}
+
+function updateCand() {
+  if (!layers.candPoly) return;
+  const on = $("#chkCand").checked, big = map.getZoom() >= 11;
+  (on && big) ? layers.candPoly.addTo(map) : map.removeLayer(layers.candPoly);
+  (on && !big) ? layers.candPts.addTo(map) : map.removeLayer(layers.candPts);
+}
+
+// set these once the report is shared publicly
+const REPORT_URL = {de: "#", en: "#"};
+
+document.querySelectorAll("input").forEach(i => i.addEventListener("change", render));
+document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.lang;
+  const u = new URL(location); u.searchParams.set("lang", lang); history.replaceState(null, "", u);
+  render();
+}));
+map.on("zoomend", updateCand);
+$("#toggle").addEventListener("click", () => $("#panel").classList.toggle("open"));
+</script>
+</body>
+</html>
