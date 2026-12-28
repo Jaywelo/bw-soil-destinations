@@ -87,7 +87,7 @@
 <header>
   <button id="toggle" aria-label="Menu">☰</button>
   <h1 data-t="title"></h1>
-  <span class="links"><a id="lnkReport" href="#" data-t="report"></a> · <a href="https://github.com/Jaywelo/bw-soil-destinations" data-t="code"></a></span>
+  <span class="links"><a id="lnkSummary" href="summary_DE.pdf" target="_blank" data-t="summary"></a> · <a id="lnkReport" href="#" data-t="report"></a> · <a href="https://github.com/Jaywelo/bw-soil-destinations" data-t="code"></a></span>
   <span class="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></span>
 </header>
 
@@ -132,7 +132,7 @@
 const T = {
   de: {
     title: "Standorte für Bodenaushub und Bauschutt in Baden-Württemberg",
-    report: "Methodenbericht", code: "Code (GitHub)",
+    summary: "Kurzfassung (PDF)", report: "Vollständiger Bericht auf Anfrage", code: "Code (GitHub)",
     hTheme: "Thema", themeHint: "Ein Thema zur Zeit.",
     suitA: "Deponie-Eignung A – natürliche Barriere", suitB: "Deponie-Eignung B – technische Barriere",
     tt: "Fahrzeit zum nächsten Ziel (Lkw)", none: "Kein Thema",
@@ -168,7 +168,7 @@ const T = {
   },
   en: {
     title: "Destinations for excavated soil and C&D waste in Baden-Württemberg",
-    report: "Methods report", code: "Code (GitHub)",
+    summary: "Summary (PDF)", report: "Full report on request", code: "Code (GitHub)",
     hTheme: "Theme", themeHint: "One theme at a time.",
     suitA: "Landfill suitability A – natural barrier", suitB: "Landfill suitability B – engineered barrier",
     tt: "Travel time to the nearest destination (truck)", none: "No theme",
@@ -329,6 +329,8 @@ function render() {
   document.title = t("title");
   document.querySelectorAll("[data-t]").forEach(el => { el.innerHTML = t(el.dataset.t); });
   document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  $("#lnkReport").href = REPORT_URL[lang];
+  $("#lnkSummary").href = SUMMARY_URL[lang];
   if (!meta) return;          // texts first, so the page is never blank while data loads
 
   const th = theme(), g = grp();
@@ -385,7 +387,6 @@ function render() {
   const nCand = {suit_a: 162, suit_b: 682}[th] || 828;   // A+B 16, A only 146, B only 666
   document.querySelector('[data-t="cand"]').innerHTML = `${t("cand")} (${num(nCand)})`;
 
-  $("#lnkReport").href = REPORT_URL[lang];
 }
 
 
@@ -418,8 +419,10 @@ function updateCand() {
   });
 }
 
-// set these once the report is shared publicly
-const REPORT_URL = {de: "#", en: "#"};
+const REPORT_URL = {
+  de: "mailto:welocourse@gmail.com?subject=Methodenbericht%20Standorteignung%20BW",
+  en: "mailto:welocourse@gmail.com?subject=Full%20methods%20report%20BW%20soil%20destinations"};
+const SUMMARY_URL = {de: "summary_DE.pdf", en: "summary_EN.pdf"};
 
 document.querySelectorAll("input").forEach(i => i.addEventListener("change", render));
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => {

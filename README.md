@@ -17,6 +17,7 @@ This is a screening map, not a planning or permit decision. The thresholds and w
 | `index.html` | the page (Leaflet 1.9.4, bundled in `lib/`) |
 | `data/*.png` | raster overlays in EPSG:3857; bounds in `data/webmap_meta.json` |
 | `data/*.geojson` | candidates, destinations, districts and boundary (WGS84) |
+| `summary_EN.pdf`, `summary_DE.pdf` | 2-page summary; full methods report on request: welocourse@gmail.com |
 
 The rasters are generalised for the web: suitability at 50 m (best class per pixel) and travel time at 100 m.
 
