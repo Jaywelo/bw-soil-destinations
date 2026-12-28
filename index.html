@@ -67,6 +67,9 @@
   .leaflet-popup-content td:first-child { color: var(--muted); }
   .pop-title { font-weight: 600; margin-bottom: 4px; }
   .pixel { image-rendering: pixelated; }
+  .dia { display: block; transform: rotate(45deg); border: 1px solid #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.35); }
+  .legend .dia { width: 9px; height: 9px; margin: 0 5px; flex: none; }
+  .legend .grp { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .leaflet-pane.shade-pane img { mix-blend-mode: multiply; }
   .base-pane { filter: grayscale(1) brightness(1.08) contrast(.85); opacity: .75; }
 
@@ -140,7 +143,8 @@ const T = {
     dist: "Landkreise", shade: "Relief",
     excluded: "Ausgeschlossen", unsuitable: "Ungeeignet (< 0,40)", limited: "Bedingt geeignet (0,40–0,69)",
     suitable: "Geeignet (≥ 0,70)", karst: "Karst (in B ausgeschlossen)",
-    cAB: "Suchraum: robust in A und B", cA: "Suchraum: robust in A", cB: "Suchraum: robust in B",
+    candHead: "Suchräume für Deponien (≥ 2 ha)", cAB: "robust in A und B", cA: "robust nur in A", cB: "robust nur in B",
+    candSmall: "◆ = Suchraum (Lage). Ab Zoomstufe 11 als Umriss. Runde Punkte sind Ziele.", candBig: "Umriss = Suchraum. Anklicken für Details.",
     backfill: "Verfüllung (offene Grube)", recycling: "Recyclinganlage", dk0: "Deponie DK 0", dk1: "Deponie DK I", dk2: "Deponie DK II",
     allowed: "Zulässiges Ziel dieser Gruppe",
     min: "Min.", over60: "> 60 Min.",
@@ -175,7 +179,8 @@ const T = {
     dist: "Districts", shade: "Relief",
     excluded: "Excluded", unsuitable: "Unsuitable (< 0.40)", limited: "Limited (0.40–0.69)",
     suitable: "Suitable (≥ 0.70)", karst: "Karst (excluded in B)",
-    cAB: "Candidate: robust in A and B", cA: "Candidate: robust in A", cB: "Candidate: robust in B",
+    candHead: "Candidate areas for landfills (≥ 2 ha)", cAB: "robust in A and B", cA: "robust in A only", cB: "robust in B only",
+    candSmall: "◆ = candidate area (location). Outlines from zoom 11. Round dots are destinations.", candBig: "Outline = candidate area. Click for details.",
     backfill: "Backfilling (open pit)", recycling: "Recycling plant", dk0: "Landfill DK 0", dk1: "Landfill DK I", dk2: "Landfill DK II",
     allowed: "Allowed destination for this group",
     min: "min", over60: "> 60 min",
@@ -266,11 +271,13 @@ function buildVectors(cand, dest, dist, bnd) {
     style: f => Object.assign({fillColor: CAND[f.properties.scenario].color, fillOpacity: 0.35}, CAND[f.properties.scenario]),
     onEachFeature: (f, l) => l.bindPopup(() => candPopup(f.properties))
   });
+  // zoomed out: a diamond per area (diamond = candidate, round dot = destination)
   layers.candPts = L.layerGroup(cand.features.map(f => {
     const c = L.geoJSON(f).getBounds().getCenter();
-    const s = CAND[f.properties.scenario];
-    return L.circleMarker(c, {radius: f.properties.scenario === "A+B" ? 4.5 : 3, color: "#fff", weight: 0.8,
-      fillColor: s.color, fillOpacity: 0.95}).bindPopup(() => candPopup(f.properties));
+    const sc = f.properties.scenario, sz = sc === "A+B" ? 11 : 8;
+    const icon = L.divIcon({className: "", iconSize: [sz, sz],
+      html: `<span class="dia" style="width:${sz}px;height:${sz}px;background:${CAND[sc].color}"></span>`});
+    return L.marker(c, {icon, zIndexOffset: sc === "A+B" ? 500 : 0}).bindPopup(() => candPopup(f.properties));
   }));
 
   layers.destFeatures = dest.features;
@@ -369,15 +376,26 @@ function render() {
   $("#chkDist").checked ? layers.dist.addTo(map) : map.removeLayer(layers.dist);
   updateCand();
 
-  // second legend: vector layers
+  legend2(th);
+
+  $("#lnkReport").href = REPORT_URL[lang];
+}
+
+
+function legend2(th = theme()) {
+  const showDest = $("#chkDest").checked && th !== "tt";
   let l2 = "";
-  if ($("#chkCand").checked) l2 += ["A+B", "A", "B"].map(s =>
-    `<div><span class="sw ${s === "B" ? "dash" : "line"}" style="border-color:${CAND[s].color}"></span>${t(s === "A+B" ? "cAB" : "c" + s)}</div>`).join("");
+  if ($("#chkCand").checked) {
+    const big = map.getZoom() >= 11;
+    l2 += `<div class="grp">${t("candHead")}</div>` + ["A+B", "A", "B"].map(s => {
+      const sym = big ? `<span class="sw ${s === "B" ? "dash" : "line"}" style="border-color:${CAND[s].color}"></span>`
+                      : `<span class="dia" style="background:${CAND[s].color}"></span>`;
+      return `<div>${sym}${t(s === "A+B" ? "cAB" : "c" + s)}</div>`;
+    }).join("") + `<div class="hint">${t(big ? "candBig" : "candSmall")}</div>`;
+  }
   if (showDest) l2 += [["backfilling", "backfill"], ["recycling", "recycling"], ["DK 0", "dk0"], ["DK I", "dk1"], ["DK II", "dk2"]]
     .map(([k, lab]) => `<div><span class="dot" style="background:${DEST[k]}"></span>${t(lab)}</div>`).join("");
   $("#legend2").innerHTML = l2;
-
-  $("#lnkReport").href = REPORT_URL[lang];
 }
 
 function updateCand() {
@@ -396,7 +414,7 @@ document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click
   const u = new URL(location); u.searchParams.set("lang", lang); history.replaceState(null, "", u);
   render();
 }));
-map.on("zoomend", updateCand);
+map.on("zoomend", () => { updateCand(); legend2(); });
 $("#toggle").addEventListener("click", () => $("#panel").classList.toggle("open"));
 render();
 </script>
