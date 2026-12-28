@@ -67,6 +67,7 @@
   .pop-title { font-weight: 600; margin-bottom: 4px; }
   .pixel { image-rendering: pixelated; }
   .leaflet-pane.shade-pane img { mix-blend-mode: multiply; }
+  .base-pane { filter: grayscale(1) brightness(1.08) contrast(.85); opacity: .75; }
 
   @media (max-width: 760px) {
     #toggle { display: block; }
@@ -153,7 +154,7 @@ const T = {
     author: "Projekt von James K. Awelia, Dezember 2026.",
     modified: "verändert",
     rp: "Recyclinganlagen: Lieferwerkslisten der Regierungspräsidien Stuttgart, Karlsruhe, Freiburg und Tübingen (2023)",
-    basemap: "Hintergrund: © OpenStreetMap contributors, © CARTO.",
+    basemap: "Hintergrund: © OpenStreetMap contributors.",
     pCand: "Suchraum", pArea: "Fläche", pScen: "Szenario", pFits: "Passt für", pScore: "Eignungswert A / B",
     pMun: "Gemeinde", pDist: "Landkreis", pBarrier: "Barriere (HÜK250)", pRoad: "Abstand Hauptstraße",
     pType: "Art", pClass: "Deponieklasse",
@@ -188,7 +189,7 @@ const T = {
     author: "Project by James K. Awelia, December 2026.",
     modified: "modified",
     rp: "Recycling plants: supplier lists of the regional councils Stuttgart, Karlsruhe, Freiburg and Tübingen (2023)",
-    basemap: "Basemap: © OpenStreetMap contributors, © CARTO.",
+    basemap: "Basemap: © OpenStreetMap contributors.",
     pCand: "Candidate area", pArea: "Area", pScen: "Scenario", pFits: "Fits", pScore: "Score A / B",
     pMun: "Municipality", pDist: "District", pBarrier: "Barrier (HÜK250)", pRoad: "Distance to main road",
     pType: "Type", pClass: "Landfill class",
@@ -215,15 +216,14 @@ const num = (v, d = 0) => Number(v).toLocaleString(lang === "de" ? "de-DE" : "en
 
 // ---------------------------------------------------------------- map
 const map = L.map("map", {zoomControl: true, minZoom: 7, maxZoom: 15, preferCanvas: true});
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png",
-  {subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors, © CARTO"}).addTo(map);
+// OpenStreetMap standard tiles, shown in muted grey so the themes stand out
+map.createPane("base").style.zIndex = 200;
+map.getPane("base").classList.add("base-pane");
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {pane: "base", maxZoom: 19, attribution: "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"}).addTo(map);
 map.createPane("shade-pane").style.zIndex = 250;
 map.getPane("shade-pane").classList.add("shade-pane");
 map.createPane("theme").style.zIndex = 300;
-map.createPane("labels").style.zIndex = 620;
-map.getPane("labels").style.pointerEvents = "none";
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",
-  {subdomains: "abcd", maxZoom: 19, pane: "labels"}).addTo(map);
 
 let meta, overlays = {}, layers = {};
 

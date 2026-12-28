@@ -27,5 +27,5 @@ The rasters are generalised for the web: suitability at 50 m (best class per pix
 - Datenquelle: HÜK250 v1.0.3, © BGR & SGD 2019, verändert / modified (GeoNutzV)
 - Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA
 - Recycling plants: supplier lists of the regional councils Stuttgart, Karlsruhe, Freiburg and Tübingen (2023)
-- Basemap: © OpenStreetMap contributors, © CARTO
+- Basemap: © OpenStreetMap contributors (tile.openstreetmap.org)
 - Leaflet © Vladimir Agafonkin, BSD-2-Clause
