@@ -139,7 +139,7 @@ const T = {
     g1: "G1 Unbelasteter Boden (BM-0, BM-0*)", g2: "G2 Boden mit Fremdbestandteilen (BM-F0* bis F3)",
     g3: "G3 Bauschutt / RC (RC-1 bis RC-3)", g4: "G4 Höher belastet (>BM-F3)",
     hLayers: "Ebenen",
-    cand: "Suchräume für Deponien (828)", dest: "Ziele: Verfüllung, Recycling, Deponien (794)",
+    cand: "Suchräume für Deponien", dest: "Ziele: Verfüllung, Recycling, Deponien (794)",
     dist: "Landkreise", shade: "Relief",
     excluded: "Ausgeschlossen", unsuitable: "Ungeeignet (< 0,40)", limited: "Bedingt geeignet (0,40–0,69)",
     suitable: "Geeignet (≥ 0,70)", karst: "Karst (in B ausgeschlossen)",
@@ -175,7 +175,7 @@ const T = {
     g1: "G1 Clean soil (BM-0, BM-0*)", g2: "G2 Soil with foreign matter (BM-F0* to F3)",
     g3: "G3 C&D waste / RC (RC-1 to RC-3)", g4: "G4 Higher loads (>BM-F3)",
     hLayers: "Layers",
-    cand: "Candidate areas for landfills (828)", dest: "Destinations: backfilling, recycling, landfills (794)",
+    cand: "Candidate areas for landfills", dest: "Destinations: backfilling, recycling, landfills (794)",
     dist: "Districts", shade: "Relief",
     excluded: "Excluded", unsuitable: "Unsuitable (< 0.40)", limited: "Limited (0.40–0.69)",
     suitable: "Suitable (≥ 0.70)", karst: "Karst (excluded in B)",
@@ -266,19 +266,24 @@ function buildVectors(cand, dest, dist, bnd) {
 
   layers.bnd = L.geoJSON(bnd, {style: {color: "#2f3e46", weight: 1.6, fill: false}, interactive: false}).addTo(map);
 
-  // candidate polygons + a marker at small scales (most areas are only a few hectares)
-  layers.candPoly = L.geoJSON(cand, {
-    style: f => Object.assign({fillColor: CAND[f.properties.scenario].color, fillOpacity: 0.35}, CAND[f.properties.scenario]),
-    onEachFeature: (f, l) => l.bindPopup(() => candPopup(f.properties))
+  // candidates, one polygon group and one marker group per scenario,
+  // so each theme can show only the candidates that belong to it
+  layers.candPoly = {}; layers.candPts = {};
+  ["A+B", "A", "B"].forEach(sc => {
+    const feats = cand.features.filter(f => f.properties.scenario === sc);
+    layers.candPoly[sc] = L.geoJSON({type: "FeatureCollection", features: feats}, {
+      style: () => Object.assign({fillColor: CAND[sc].color, fillOpacity: 0.35}, CAND[sc]),
+      onEachFeature: (f, l) => l.bindPopup(() => candPopup(f.properties))
+    });
+    // zoomed out: a diamond per area (diamond = candidate, round dot = destination)
+    const sz = sc === "A+B" ? 11 : 8;
+    layers.candPts[sc] = L.layerGroup(feats.map(f => {
+      const c = L.geoJSON(f).getBounds().getCenter();
+      const icon = L.divIcon({className: "", iconSize: [sz, sz],
+        html: `<span class="dia" style="width:${sz}px;height:${sz}px;background:${CAND[sc].color}"></span>`});
+      return L.marker(c, {icon, zIndexOffset: sc === "A+B" ? 500 : 0}).bindPopup(() => candPopup(f.properties));
+    }));
   });
-  // zoomed out: a diamond per area (diamond = candidate, round dot = destination)
-  layers.candPts = L.layerGroup(cand.features.map(f => {
-    const c = L.geoJSON(f).getBounds().getCenter();
-    const sc = f.properties.scenario, sz = sc === "A+B" ? 11 : 8;
-    const icon = L.divIcon({className: "", iconSize: [sz, sz],
-      html: `<span class="dia" style="width:${sz}px;height:${sz}px;background:${CAND[sc].color}"></span>`});
-    return L.marker(c, {icon, zIndexOffset: sc === "A+B" ? 500 : 0}).bindPopup(() => candPopup(f.properties));
-  }));
 
   layers.destFeatures = dest.features;
   layers.dest = L.layerGroup();
@@ -377,6 +382,8 @@ function render() {
   updateCand();
 
   legend2(th);
+  const nCand = {suit_a: 162, suit_b: 682}[th] || 828;   // A+B 16, A only 146, B only 666
+  document.querySelector('[data-t="cand"]').innerHTML = `${t("cand")} (${num(nCand)})`;
 
   $("#lnkReport").href = REPORT_URL[lang];
 }
@@ -387,7 +394,7 @@ function legend2(th = theme()) {
   let l2 = "";
   if ($("#chkCand").checked) {
     const big = map.getZoom() >= 11;
-    l2 += `<div class="grp">${t("candHead")}</div>` + ["A+B", "A", "B"].map(s => {
+    l2 += `<div class="grp">${t("candHead")}</div>` + candScenarios(th).map(s => {
       const sym = big ? `<span class="sw ${s === "B" ? "dash" : "line"}" style="border-color:${CAND[s].color}"></span>`
                       : `<span class="dia" style="background:${CAND[s].color}"></span>`;
       return `<div>${sym}${t(s === "A+B" ? "cAB" : "c" + s)}</div>`;
@@ -398,11 +405,17 @@ function legend2(th = theme()) {
   $("#legend2").innerHTML = l2;
 }
 
+function candScenarios(th = theme()) {
+  return th === "suit_a" ? ["A+B", "A"] : th === "suit_b" ? ["A+B", "B"] : ["A+B", "A", "B"];
+}
 function updateCand() {
   if (!layers.candPoly) return;
-  const on = $("#chkCand").checked, big = map.getZoom() >= 11;
-  (on && big) ? layers.candPoly.addTo(map) : map.removeLayer(layers.candPoly);
-  (on && !big) ? layers.candPts.addTo(map) : map.removeLayer(layers.candPts);
+  const on = $("#chkCand").checked, big = map.getZoom() >= 11, show = candScenarios();
+  ["A+B", "A", "B"].forEach(sc => {
+    const vis = on && show.includes(sc);
+    (vis && big) ? layers.candPoly[sc].addTo(map) : map.removeLayer(layers.candPoly[sc]);
+    (vis && !big) ? layers.candPts[sc].addTo(map) : map.removeLayer(layers.candPts[sc]);
+  });
 }
 
 // set these once the report is shared publicly
